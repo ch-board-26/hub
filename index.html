@@ -17,122 +17,176 @@
 </head>
 <body class="pb-12">
 
-  <!-- ヘッダー -->
-  <header class="bg-gradient-to-r from-sky-500 to-blue-600 text-white px-5 pt-5 pb-6 rounded-b-3xl shadow-md">
-    <div class="max-w-lg mx-auto">
-      <div class="flex justify-between items-center mb-2">
-        <span class="text-xs font-bold bg-white/20 px-2.5 py-0.5 rounded-full backdrop-blur-sm">連絡ボード</span>
-        <div class="flex items-center gap-2">
-          <button id="editToggleBtn" onclick="handleEditToggle()" class="text-xs font-bold bg-white text-blue-600 hover:bg-sky-50 px-3 py-1 rounded-full shadow-sm transition flex items-center gap-1">
-            <span>🔒 編集モード</span>
+  <!-- 通常画面（スマホ・タブレット用） -->
+  <div id="normalView">
+    <!-- ヘッダー -->
+    <header class="bg-gradient-to-r from-sky-500 to-blue-600 text-white px-5 pt-5 pb-6 rounded-b-3xl shadow-md">
+      <div class="max-w-lg mx-auto">
+        <div class="flex justify-between items-center mb-2">
+          <span class="text-xs font-bold bg-white/20 px-2.5 py-0.5 rounded-full backdrop-blur-sm">連絡ボード</span>
+          <div class="flex items-center gap-2">
+            <button onclick="openPresentMode()" class="text-xs font-bold bg-sky-950/30 hover:bg-sky-950/50 text-white px-3 py-1 rounded-full transition flex items-center gap-1 border border-white/20">
+              <span>📺 プレゼン画面</span>
+            </button>
+            <button id="editToggleBtn" onclick="handleEditToggle()" class="text-xs font-bold bg-white text-blue-600 hover:bg-sky-50 px-3 py-1 rounded-full shadow-sm transition flex items-center gap-1">
+              <span>🔒 編集モード</span>
+            </button>
+          </div>
+        </div>
+        <div class="flex justify-between items-end mt-2">
+          <div>
+            <h1 class="text-2xl font-black tracking-tight">Class Hub</h1>
+            <p class="text-xs text-sky-100 mt-0.5" id="lastUpdatedText">読み込み中...</p>
+          </div>
+          <button onclick="fetchData()" class="text-xs bg-white/15 hover:bg-white/25 px-2.5 py-1.5 rounded-lg font-bold transition">
+            🔄 更新
           </button>
         </div>
       </div>
-      <div class="flex justify-between items-end mt-2">
+    </header>
+
+    <!-- 編集モード案内バナー -->
+    <div id="editBanner" class="hidden max-w-lg mx-auto px-4 mt-4">
+      <div class="bg-amber-50 border border-amber-300 text-amber-900 rounded-xl p-3 text-xs flex items-center justify-between shadow-sm">
         <div>
-          <h1 class="text-2xl font-black tracking-tight">Class Hub</h1>
-          <p class="text-xs text-sky-100 mt-0.5" id="lastUpdatedText">読み込み中...</p>
+          <span class="font-bold block">✏️ 編集モード中</span>
+          <span>書き換えたら一番下の「保存して公開」を押してね</span>
         </div>
-        <button onclick="fetchData()" class="text-xs bg-white/15 hover:bg-white/25 px-2.5 py-1.5 rounded-lg font-bold transition">
-          🔄 更新
+        <button onclick="exitEditMode()" class="bg-amber-200 hover:bg-amber-300 text-amber-950 font-bold px-2.5 py-1 rounded-lg">終了</button>
+      </div>
+    </div>
+
+    <!-- メインコンテンツ -->
+    <main class="max-w-lg mx-auto px-4 mt-5 space-y-5">
+
+      <!-- ① 時間割＆持ち物 -->
+      <section class="card p-4">
+        <div class="flex justify-between items-center mb-2">
+          <h2 class="font-bold text-base flex items-center gap-1.5 text-slate-800">
+            <span class="text-sky-500">🎒</span> <span id="viewDateLabel">明日</span>の時間割・持ち物
+          </h2>
+          <span id="packProgress" class="text-xs font-bold text-sky-700 bg-sky-100 px-2.5 py-0.5 rounded-full">0 / 0 準備OK</span>
+        </div>
+        <p id="viewHintText" class="text-[11px] text-slate-500 mb-3">※ 授業をタップするとカバンに詰めたチェックができます</p>
+
+        <!-- 閲覧リスト -->
+        <div id="scheduleList" class="space-y-2.5"></div>
+
+        <!-- 編集フォーム -->
+        <div id="scheduleEditArea" class="hidden space-y-3 mt-2">
+          <div class="bg-sky-50 p-2.5 rounded-xl border border-sky-200 flex items-center justify-between">
+            <span class="text-xs font-bold text-sky-900">いつの時間割？</span>
+            <input type="text" id="editDateLabel" class="w-40 text-xs font-bold bg-white border border-sky-300 rounded-lg px-2.5 py-1.5 text-slate-800" placeholder="例：12/7(月)">
+          </div>
+          <div id="scheduleEditList" class="space-y-2.5"></div>
+          <button onclick="addScheduleRow()" class="w-full py-2 border-2 border-dashed border-sky-300 text-sky-600 font-bold text-xs rounded-xl hover:bg-sky-50 transition">
+            ＋ コマを追加する（7限など）
+          </button>
+        </div>
+      </section>
+
+      <!-- ② 提出物・課題リスト -->
+      <section class="card p-4">
+        <div class="flex justify-between items-center mb-3">
+          <h2 class="font-bold text-base flex items-center gap-1.5 text-slate-800">
+            <span class="text-blue-500">📌</span> 提出物・やる事リスト
+          </h2>
+          <span class="text-[11px] text-slate-400">※チェックは自分の端末に保存</span>
+        </div>
+
+        <!-- 閲覧リスト -->
+        <ul id="todoList" class="space-y-2.5"></ul>
+
+        <!-- 編集フォーム -->
+        <div id="todoEditArea" class="hidden space-y-2 mt-2">
+          <div id="todoEditList" class="space-y-2"></div>
+          <button onclick="addTodoRow()" class="w-full py-2 border-2 border-dashed border-blue-300 text-blue-600 font-bold text-xs rounded-xl hover:bg-blue-50 transition">
+            ＋ 提出物を追加する
+          </button>
+        </div>
+      </section>
+
+      <!-- ③ カウントダウン -->
+      <section class="bg-gradient-to-br from-sky-500 to-blue-700 text-white rounded-2xl p-4 shadow-sm">
+        <div id="countdownView" class="flex justify-between items-center">
+          <div>
+            <span class="text-[11px] font-bold text-sky-200 uppercase tracking-wider">NEXT EVENT</span>
+            <h3 id="viewEventTitle" class="font-bold text-base mt-0.5">期末テスト</h3>
+            <p id="viewEventDate" class="text-xs text-sky-100 mt-1">目標日: 2026-12-20</p>
+          </div>
+          <div class="text-right bg-white/15 px-3.5 py-2 rounded-xl backdrop-blur-sm border border-white/10">
+            <span class="text-xs text-sky-100 block">あと</span>
+            <span id="viewDaysLeft" class="text-3xl font-black text-white">--</span>
+            <span class="text-xs font-bold text-sky-100">日</span>
+          </div>
+        </div>
+
+        <div id="countdownEdit" class="hidden space-y-2.5 text-slate-800">
+          <div class="text-xs font-bold text-white">📅 カウントダウン設定</div>
+          <div class="grid grid-cols-2 gap-2">
+            <input type="text" id="editEventTitle" class="text-xs bg-white rounded-lg px-2.5 py-2 font-bold" placeholder="イベント名">
+            <input type="date" id="editEventDate" class="text-xs bg-white rounded-lg px-2.5 py-2 font-bold">
+          </div>
+        </div>
+      </section>
+
+      <!-- 保存ボタン（編集モード時のみ表示） -->
+      <div id="saveActionArea" class="hidden pt-1 pb-4">
+        <button id="saveBtn" onclick="saveAndPublish()" class="w-full py-3.5 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white font-black text-sm rounded-2xl shadow-lg transition flex items-center justify-center gap-2">
+          <span>💾 保存してみんなに公開する</span>
         </button>
       </div>
-    </div>
-  </header>
 
-  <!-- 編集モード案内バナー -->
-  <div id="editBanner" class="hidden max-w-lg mx-auto px-4 mt-4">
-    <div class="bg-amber-50 border border-amber-300 text-amber-900 rounded-xl p-3 text-xs flex items-center justify-between shadow-sm">
-      <div>
-        <span class="font-bold block">✏️ 編集モード中</span>
-        <span>書き換えたら一番下の「保存して公開」を押してね</span>
-      </div>
-      <button onclick="exitEditMode()" class="bg-amber-200 hover:bg-amber-300 text-amber-950 font-bold px-2.5 py-1 rounded-lg">終了</button>
-    </div>
+    </main>
   </div>
 
-  <!-- メインコンテンツ -->
-  <main class="max-w-lg mx-auto px-4 mt-5 space-y-5">
-
-    <!-- ① 時間割＆持ち物 -->
-    <section class="card p-4">
-      <div class="flex justify-between items-center mb-2">
-        <h2 class="font-bold text-base flex items-center gap-1.5 text-slate-800">
-          <span class="text-sky-500">🎒</span> <span id="viewDateLabel">明日</span>の時間割・持ち物
-        </h2>
-        <span id="packProgress" class="text-xs font-bold text-sky-700 bg-sky-100 px-2.5 py-0.5 rounded-full">0 / 0 準備OK</span>
+  <!-- 📺 プレゼン画面モード（テレビ・電子黒板用フルスクリーン） -->
+  <div id="presentMode" class="hidden fixed inset-0 bg-gradient-to-br from-sky-50 via-sky-100 to-blue-100 z-40 p-6 md:p-8 flex flex-col justify-between overflow-y-auto">
+    <!-- 上部バー -->
+    <div class="flex items-center justify-between bg-gradient-to-r from-sky-500 to-blue-600 text-white px-6 py-4 rounded-2xl shadow-md mb-5">
+      <div class="flex items-center gap-4">
+        <span class="text-3xl md:text-4xl font-black tracking-tight" id="presDateLabel">明日</span>
+        <span class="text-xl md:text-2xl font-bold text-sky-100">の時間割・持ち物・連絡</span>
       </div>
-      <p id="viewHintText" class="text-[11px] text-slate-500 mb-3">※ 授業をタップするとカバンに詰めたチェックができます</p>
-
-      <!-- 閲覧リスト -->
-      <div id="scheduleList" class="space-y-2.5"></div>
-
-      <!-- 編集フォーム -->
-      <div id="scheduleEditArea" class="hidden space-y-3 mt-2">
-        <div class="bg-sky-50 p-2.5 rounded-xl border border-sky-200 flex items-center justify-between">
-          <span class="text-xs font-bold text-sky-900">いつの時間割？</span>
-          <input type="text" id="editDateLabel" class="w-40 text-xs font-bold bg-white border border-sky-300 rounded-lg px-2.5 py-1.5 text-slate-800" placeholder="例：12/7(月)">
-        </div>
-        <div id="scheduleEditList" class="space-y-2.5"></div>
-        <button onclick="addScheduleRow()" class="w-full py-2 border-2 border-dashed border-sky-300 text-sky-600 font-bold text-xs rounded-xl hover:bg-sky-50 transition">
-          ＋ コマを追加する（7限など）
+      <div class="flex items-center gap-3">
+        <span class="text-sm text-sky-100 hidden sm:inline" id="presUpdatedText"></span>
+        <button onclick="closePresentMode()" class="bg-white/20 hover:bg-white/30 text-white font-bold text-sm px-4 py-2 rounded-xl transition">
+          ✕ 閉じる
         </button>
       </div>
-    </section>
-
-    <!-- ② 提出物・課題リスト -->
-    <section class="card p-4">
-      <div class="flex justify-between items-center mb-3">
-        <h2 class="font-bold text-base flex items-center gap-1.5 text-slate-800">
-          <span class="text-blue-500">📌</span> 提出物・やる事リスト
-        </h2>
-        <span class="text-[11px] text-slate-400">※チェックは自分の端末に保存</span>
-      </div>
-
-      <!-- 閲覧リスト -->
-      <ul id="todoList" class="space-y-2.5"></ul>
-
-      <!-- 編集フォーム -->
-      <div id="todoEditArea" class="hidden space-y-2 mt-2">
-        <div id="todoEditList" class="space-y-2"></div>
-        <button onclick="addTodoRow()" class="w-full py-2 border-2 border-dashed border-blue-300 text-blue-600 font-bold text-xs rounded-xl hover:bg-blue-50 transition">
-          ＋ 提出物を追加する
-        </button>
-      </div>
-    </section>
-
-    <!-- ③ カウントダウン -->
-    <section class="bg-gradient-to-br from-sky-500 to-blue-700 text-white rounded-2xl p-4 shadow-sm">
-      <div id="countdownView" class="flex justify-between items-center">
-        <div>
-          <span class="text-[11px] font-bold text-sky-200 uppercase tracking-wider">NEXT EVENT</span>
-          <h3 id="viewEventTitle" class="font-bold text-base mt-0.5">期末テスト</h3>
-          <p id="viewEventDate" class="text-xs text-sky-100 mt-1">目標日: 2026-12-20</p>
-        </div>
-        <div class="text-right bg-white/15 px-3.5 py-2 rounded-xl backdrop-blur-sm border border-white/10">
-          <span class="text-xs text-sky-100 block">あと</span>
-          <span id="viewDaysLeft" class="text-3xl font-black text-white">--</span>
-          <span class="text-xs font-bold text-sky-100">日</span>
-        </div>
-      </div>
-
-      <div id="countdownEdit" class="hidden space-y-2.5 text-slate-800">
-        <div class="text-xs font-bold text-white">📅 カウントダウン設定</div>
-        <div class="grid grid-cols-2 gap-2">
-          <input type="text" id="editEventTitle" class="text-xs bg-white rounded-lg px-2.5 py-2 font-bold" placeholder="イベント名">
-          <input type="date" id="editEventDate" class="text-xs bg-white rounded-lg px-2.5 py-2 font-bold">
-        </div>
-      </div>
-    </section>
-
-    <!-- 保存ボタン（編集モード時のみ表示） -->
-    <div id="saveActionArea" class="hidden pt-1 pb-4">
-      <button id="saveBtn" onclick="saveAndPublish()" class="w-full py-3.5 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white font-black text-sm rounded-2xl shadow-lg transition flex items-center justify-center gap-2">
-        <span>💾 保存してみんなに公開する</span>
-      </button>
     </div>
 
-  </main>
+    <!-- 中央エリア（左：時間割グリッド / 右：提出物＆カウントダウン） -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 items-start">
+      <!-- 時間割（8カラム） -->
+      <div class="lg:col-span-8">
+        <div id="presScheduleGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- 右サイド：提出物＆カウントダウン（4カラム） -->
+      <div class="lg:col-span-4 space-y-5">
+        <div class="bg-white rounded-2xl p-5 shadow-md border border-sky-200">
+          <h2 class="text-xl font-black text-slate-800 mb-3 flex items-center gap-2">
+            <span class="text-blue-500">📌</span> 提出物・やる事
+          </h2>
+          <ul id="presTodoList" class="space-y-2.5"></ul>
+        </div>
+
+        <div class="bg-gradient-to-br from-sky-500 to-blue-700 text-white rounded-2xl p-5 shadow-md flex items-center justify-between">
+          <div>
+            <span class="text-xs font-bold text-sky-200 uppercase tracking-wider">NEXT EVENT</span>
+            <h3 id="presEventTitle" class="text-2xl font-black mt-1">期末テスト</h3>
+            <p id="presEventDate" class="text-sm text-sky-100 mt-1">目標日: 2026-12-20</p>
+          </div>
+          <div class="text-right bg-white/15 px-4 py-3 rounded-2xl border border-white/15">
+            <span class="text-xs text-sky-100 block">あと</span>
+            <span id="presDaysLeft" class="text-5xl font-black text-white">--</span>
+            <span class="text-lg font-bold text-sky-100">日</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- 合言葉モーダル -->
   <div id="authModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
@@ -217,6 +271,9 @@
       renderScheduleView();
       renderTodoView();
       renderCountdownView();
+      if (!document.getElementById('presentMode').classList.contains('hidden')) {
+        renderPresentMode();
+      }
       if (isEditMode) renderEditForms();
     }
 
@@ -311,17 +368,81 @@
       setLocalMap(TODO_STORAGE_KEY, map);
     }
 
+    function getDaysLeft(dateStr) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const target = new Date(dateStr);
+      target.setHours(0, 0, 0, 0);
+      const diff = Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+      return isNaN(diff) ? "--" : (diff >= 0 ? diff : 0);
+    }
+
     function renderCountdownView() {
       const cd = appData.countdown || { title: "イベント", date: "2026-12-20" };
       document.getElementById('viewEventTitle').textContent = cd.title;
       document.getElementById('viewEventDate').textContent = `目標日: ${cd.date}`;
+      document.getElementById('viewDaysLeft').textContent = getDaysLeft(cd.date);
+    }
 
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const target = new Date(cd.date);
-      target.setHours(0, 0, 0, 0);
-      const diff = Math.ceil((target - today) / (1000 * 60 * 60 * 24));
-      document.getElementById('viewDaysLeft').textContent = isNaN(diff) ? "--" : (diff >= 0 ? diff : 0);
+    // プレゼン画面モード
+    function openPresentMode() {
+      renderPresentMode();
+      document.getElementById('presentMode').classList.remove('hidden');
+    }
+
+    function closePresentMode() {
+      document.getElementById('presentMode').classList.add('hidden');
+    }
+
+    function renderPresentMode() {
+      document.getElementById('presDateLabel').textContent = appData.dateLabel || "明日";
+      document.getElementById('presUpdatedText').textContent = appData.updatedAt ? `更新: ${appData.updatedAt}` : "";
+
+      const grid = document.getElementById('presScheduleGrid');
+      grid.innerHTML = '';
+      (appData.schedule || []).forEach(item => {
+        const card = document.createElement('div');
+        card.className = `rounded-2xl p-4 shadow-sm border ${
+          item.isChanged ? 'bg-sky-50 border-sky-400 ring-2 ring-sky-200' : 'bg-white border-sky-100'
+        }`;
+        card.innerHTML = `
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-sm font-black px-3 py-1 rounded-lg ${
+              item.isChanged ? 'bg-sky-500 text-white' : 'bg-blue-900 text-white'
+            }">${item.period}</span>
+            ${item.isChanged ? '<span class="text-xs font-black bg-sky-100 text-sky-700 border border-sky-300 px-2 py-0.5 rounded">変更</span>' : ''}
+          </div>
+          <div class="text-2xl font-black text-slate-900 mb-2">${item.subject || '未設定'}</div>
+          <div class="text-sm font-bold text-blue-800 bg-blue-50 px-2.5 py-1.5 rounded-lg">
+            持ち物：${item.items || 'なし'}
+          </div>
+          ${item.note ? `<p class="mt-2 text-xs font-bold text-slate-600">💡 ${item.note}</p>` : ''}
+        `;
+        grid.appendChild(card);
+      });
+
+      const tList = document.getElementById('presTodoList');
+      tList.innerHTML = '';
+      if (!appData.todos || appData.todos.length === 0) {
+        tList.innerHTML = '<li class="text-sm text-slate-400">提出物はありません</li>';
+      } else {
+        appData.todos.forEach(t => {
+          const li = document.createElement('li');
+          li.className = "flex items-center justify-between gap-2 p-3 rounded-xl bg-sky-50/70 border border-sky-100";
+          li.innerHTML = `
+            <span class="text-base font-bold text-slate-800">${t.text}</span>
+            <span class="text-xs font-black px-2.5 py-1 rounded-lg shrink-0 ${
+              t.urgent ? 'bg-rose-100 text-rose-700' : 'bg-sky-100 text-sky-700'
+            }">${t.deadline}</span>
+          `;
+          tList.appendChild(li);
+        });
+      }
+
+      const cd = appData.countdown || { title: "イベント", date: "2026-12-20" };
+      document.getElementById('presEventTitle').textContent = cd.title;
+      document.getElementById('presEventDate').textContent = `目標日: ${cd.date}`;
+      document.getElementById('presDaysLeft').textContent = getDaysLeft(cd.date);
     }
 
     // 編集モード認証
