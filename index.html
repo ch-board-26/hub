@@ -433,6 +433,24 @@
     // ==========================================
     // ② 提出物・課題リストレンダリング
     // ==========================================
+    const SUBJECT_OPTIONS = ["なし", "国語", "数学", "英語", "理科", "社会", "音楽", "美術", "保健体育", "技術", "家庭", "総合", "学活", "その他"];
+
+    function getSubjectBadgeClass(subj) {
+      const map = {
+        "国語": "bg-rose-100 text-rose-700 border-rose-200",
+        "数学": "bg-blue-100 text-blue-700 border-blue-200",
+        "英語": "bg-indigo-100 text-indigo-700 border-indigo-200",
+        "理科": "bg-emerald-100 text-emerald-700 border-emerald-200",
+        "社会": "bg-amber-100 text-amber-800 border-amber-200",
+        "音楽": "bg-purple-100 text-purple-700 border-purple-200",
+        "美術": "bg-pink-100 text-pink-700 border-pink-200",
+        "保健体育": "bg-orange-100 text-orange-700 border-orange-200",
+        "技術": "bg-cyan-100 text-cyan-700 border-cyan-200",
+        "家庭": "bg-teal-100 text-teal-700 border-teal-200"
+      };
+      return map[subj] || "bg-slate-200 text-slate-700 border-slate-300";
+    }
+
     function renderTodoView() {
       const list = document.getElementById("todoList");
       list.innerHTML = "";
@@ -445,11 +463,13 @@
 
       appData.todos.forEach((t) => {
         const isDone = !!doneMap[t.id];
+        const hasSubject = t.subject && t.subject !== "なし";
         const li = document.createElement("li");
         li.className = "todo-item flex items-center justify-between gap-2 p-2.5 rounded-lg bg-sky-50/60 border border-sky-100";
         li.innerHTML = `
-          <label class="flex items-center gap-2.5 cursor-pointer flex-1 min-w-0">
+          <label class="flex items-center gap-2 cursor-pointer flex-1 min-w-0">
             <input type="checkbox" ${isDone ? "checked" : ""} onchange="toggleTodo('${t.id}', this.checked)" class="w-4 h-4 accent-blue-700 rounded cursor-pointer shrink-0">
+            ${hasSubject ? `<span class="text-[10px] font-black px-1.5 py-0.5 rounded border shrink-0 ${getSubjectBadgeClass(t.subject)}">${escapeHtml(t.subject)}</span>` : ""}
             <span class="text-xs font-bold text-slate-700 truncate">${escapeHtml(t.text)}</span>
           </label>
           <span class="text-[10px] font-black px-2 py-0.5 rounded shrink-0 ${
@@ -562,10 +582,14 @@
         tList.innerHTML = '<li class="text-sm text-slate-400">提出物はありません</li>';
       } else {
         appData.todos.forEach((t) => {
+          const hasSubject = t.subject && t.subject !== "なし";
           const li = document.createElement("li");
           li.className = "flex items-center justify-between gap-2 p-3 rounded-xl bg-sky-50/70 border border-sky-100";
           li.innerHTML = `
-            <span class="text-base font-bold text-slate-800">${escapeHtml(t.text)}</span>
+            <div class="flex items-center gap-2 min-w-0">
+              ${hasSubject ? `<span class="text-xs font-black px-2 py-0.5 rounded-md border shrink-0 ${getSubjectBadgeClass(t.subject)}">${escapeHtml(t.subject)}</span>` : ""}
+              <span class="text-base font-bold text-slate-800 truncate">${escapeHtml(t.text)}</span>
+            </div>
             <span class="text-xs font-black px-2.5 py-1 rounded-lg shrink-0 ${
               t.urgent ? "bg-rose-100 text-rose-700" : "bg-sky-100 text-blue-700"
             }">${escapeHtml(t.deadline)}</span>
@@ -673,15 +697,30 @@
       const tList = document.getElementById("todoEditList");
       tList.innerHTML = "";
       appData.todos.forEach((t, idx) => {
+        const currentSubj = t.subject || "なし";
+        const optionsHtml = SUBJECT_OPTIONS.map(
+          (subj) => `<option value="${subj}" ${currentSubj === subj ? "selected" : ""}>${subj}</option>`
+        ).join("");
+
         const div = document.createElement("div");
-        div.className = "flex items-center gap-1.5 bg-slate-50 p-2 rounded-lg border border-slate-200";
+        div.className = "bg-slate-50 p-2.5 rounded-lg border border-slate-200 space-y-2";
         div.innerHTML = `
-          <input type="text" data-t-idx="${idx}" data-field="text" value="${escapeAttr(t.text)}" class="flex-1 text-xs font-bold bg-white border border-slate-300 rounded-lg px-2 py-1.5" placeholder="提出物名">
-          <input type="text" data-t-idx="${idx}" data-field="deadline" value="${escapeAttr(t.deadline)}" class="w-24 text-xs bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-center" placeholder="期限">
-          <label class="flex items-center gap-1 text-[10px] font-bold text-rose-600 shrink-0 cursor-pointer">
-            <input type="checkbox" data-t-idx="${idx}" data-field="urgent" ${t.urgent ? "checked" : ""} class="accent-rose-500"> 急ぎ
-          </label>
-          <button onclick="removeTodoRow(${idx})" class="text-slate-400 hover:text-rose-600 text-xs font-black px-1.5 py-1">✕</button>
+          <div class="flex items-center gap-1.5">
+            <select data-t-idx="${idx}" data-field="subject" class="text-xs font-bold bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-slate-700 shrink-0">
+              ${optionsHtml}
+            </select>
+            <input type="text" data-t-idx="${idx}" data-field="text" value="${escapeAttr(t.text)}" class="flex-1 min-w-0 text-xs font-bold bg-white border border-slate-300 rounded-lg px-2.5 py-1.5" placeholder="提出物・課題の内容">
+            <button onclick="removeTodoRow(${idx})" class="text-slate-400 hover:text-rose-600 text-xs font-black px-1.5 py-1 shrink-0">✕</button>
+          </div>
+          <div class="flex items-center justify-between gap-2 pl-1">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] font-bold text-slate-500">期限:</span>
+              <input type="text" data-t-idx="${idx}" data-field="deadline" value="${escapeAttr(t.deadline)}" class="w-28 text-xs bg-white border border-slate-300 rounded-lg px-2 py-1 text-center" placeholder="例: 明日まで">
+            </div>
+            <label class="flex items-center gap-1 text-[11px] font-bold text-rose-600 shrink-0 cursor-pointer">
+              <input type="checkbox" data-t-idx="${idx}" data-field="urgent" ${t.urgent ? "checked" : ""} class="accent-rose-500"> 急ぎ（赤表示）
+            </label>
+          </div>
         `;
         tList.appendChild(div);
       });
@@ -736,6 +775,7 @@
       syncFormToMemory();
       appData.todos.push({
         id: "t_" + Date.now(),
+        subject: "国語",
         text: "",
         deadline: "明日まで",
         urgent: false
