@@ -135,7 +135,31 @@
         </div>
       </section>
 
-      <!-- ③ カウントダウン -->
+      <!-- ③ 配布プリント・PDF資料 -->
+      <section class="card p-4">
+        <div class="flex justify-between items-center mb-3">
+          <h2 class="font-bold text-base flex items-center gap-1.5 text-slate-800">
+            <span class="text-rose-500">📄</span> 配布プリント・PDF資料
+          </h2>
+          <span class="text-[11px] text-slate-400">タップで資料を開く</span>
+        </div>
+
+        <!-- 閲覧リスト -->
+        <div id="docList" class="space-y-2"></div>
+
+        <!-- 編集フォーム -->
+        <div id="docEditArea" class="hidden space-y-2 mt-2">
+          <p class="text-[11px] text-slate-500 bg-slate-50 p-2 rounded-lg border border-slate-200">
+            💡 Googleドライブ等にPDFを置き、「リンクを知っている全員」に共有したURLを貼ってね
+          </p>
+          <div id="docEditList" class="space-y-2"></div>
+          <button onclick="addDocRow()" class="w-full py-2 border-2 border-dashed border-rose-300 text-rose-600 font-bold text-xs rounded-xl hover:bg-rose-50 transition">
+            ＋ PDF・プリント資料を追加する
+          </button>
+        </div>
+      </section>
+
+      <!-- ④ カウントダウン -->
       <section class="bg-gradient-to-br from-sky-500 to-blue-700 text-white rounded-2xl p-4 shadow-sm">
         <div id="countdownView" class="flex justify-between items-center">
           <div>
@@ -249,9 +273,9 @@
     // ★ここだけ自分のJSONBin情報と合言葉に書き換える！
     // ==========================================
     const CONFIG = {
-      BIN_ID: "6b12dcc59ae09061bb97b51a",
-      API_KEY: "$2a$10$LDjcG3Z2ArsXG3ohJ/a24u5sZ51G8YtQ4t7G.k3OEeD/armLMMP/W",
-      PASSCODE: "class2634n"
+      BIN_ID: "ここに自分のBIN_IDを貼る",
+      API_KEY: "ここに自分のX-Master-Keyを貼る",
+      PASSCODE: "ここに自分の合言葉を貼る"
     };
 
     const PACK_STORAGE_KEY = "classhub_packed_v1";
@@ -269,6 +293,7 @@
         { id: "p6", period: "6限", subject: "未設定", items: "なし", note: "", isChanged: false }
       ],
       todos: [],
+      docs: [],
       countdown: {
         title: "次のイベント",
         date: "2027-02-18"
@@ -358,6 +383,7 @@
       document.getElementById("lastUpdatedText").textContent = appData.updatedAt ? `最終更新: ${appData.updatedAt}` : "連絡ボード";
       renderScheduleView();
       renderTodoView();
+      renderDocView();
       renderCountdownView();
       if (!document.getElementById("presentMode").classList.contains("hidden")) {
         renderPresentMode();
@@ -496,7 +522,50 @@
     }
 
     // ==========================================
-    // ③ カウントダウン計算＆レンダリング
+    // ③ 配布プリント・PDF資料レンダリング
+    // ==========================================
+    function renderDocView() {
+      const list = document.getElementById("docList");
+      list.innerHTML = "";
+
+      if (!appData.docs || appData.docs.length === 0) {
+        list.innerHTML = '<p class="text-xs text-slate-400 text-center py-2.5">現在、共有中のPDF・プリント資料はありません</p>';
+        return;
+      }
+
+      appData.docs.forEach((doc) => {
+        const hasSubject = doc.subject && doc.subject !== "なし";
+        const subjBadge = hasSubject
+          ? `<span class="text-[10px] font-black px-1.5 py-0.5 rounded border shrink-0 ${getSubjectBadgeClass(doc.subject)}">${escapeHtml(doc.subject)}</span>`
+          : "";
+
+        const safeUrl = (doc.url || "").trim();
+        const a = document.createElement("a");
+        a.href = safeUrl || "#";
+        if (safeUrl) {
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+        } else {
+          a.onclick = (e) => {
+            e.preventDefault();
+            showToast("⚠️ URLが設定されていません");
+          };
+        }
+        a.className = "flex items-center justify-between gap-2 p-2.5 rounded-xl bg-rose-50/60 hover:bg-rose-100/70 border border-rose-200/80 transition group";
+        a.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-base shrink-0">📑</span>
+            ${subjBadge}
+            <span class="text-xs font-bold text-slate-800 truncate group-hover:text-rose-700 transition">${escapeHtml(doc.title || "無題の資料")}</span>
+          </div>
+          <span class="text-[11px] font-black text-rose-600 bg-white px-2 py-0.5 rounded-md border border-rose-200 shrink-0">開く ↗</span>
+        `;
+        list.appendChild(a);
+      });
+    }
+
+    // ==========================================
+    // ④ カウントダウン計算＆レンダリング
     // ==========================================
     function calcDaysLeft(dateStr) {
       if (!dateStr) return "--";
@@ -658,6 +727,8 @@
       document.getElementById("scheduleEditArea").classList.remove("hidden");
       document.getElementById("todoList").classList.add("hidden");
       document.getElementById("todoEditArea").classList.remove("hidden");
+      document.getElementById("docList").classList.add("hidden");
+      document.getElementById("docEditArea").classList.remove("hidden");
       document.getElementById("countdownView").classList.add("hidden");
       document.getElementById("countdownEdit").classList.remove("hidden");
       document.getElementById("saveActionArea").classList.remove("hidden");
@@ -672,7 +743,9 @@
       document.getElementById("viewHintText").classList.remove("hidden");
       document.getElementById("scheduleEditArea").classList.add("hidden");
       document.getElementById("todoList").classList.remove("hidden");
-      document.getElementById("todoEditArea").classList.add("hidden");
+      document.getElementById("todoEditArea").classList.remove("hidden");
+      document.getElementById("docList").classList.remove("hidden");
+      document.getElementById("docEditArea").classList.add("hidden");
       document.getElementById("countdownView").classList.remove("hidden");
       document.getElementById("countdownEdit").classList.add("hidden");
       document.getElementById("saveActionArea").classList.add("hidden");
@@ -749,6 +822,29 @@
         tList.appendChild(div);
       });
 
+      const dList = document.getElementById("docEditList");
+      dList.innerHTML = "";
+      (appData.docs || []).forEach((d, idx) => {
+        const currentSubj = d.subject || "なし";
+        const optionsHtml = SUBJECT_OPTIONS.map(
+          (subj) => `<option value="${subj}" ${currentSubj === subj ? "selected" : ""}>${subj}</option>`
+        ).join("");
+
+        const div = document.createElement("div");
+        div.className = "bg-rose-50/40 p-2.5 rounded-lg border border-rose-200 space-y-2";
+        div.innerHTML = `
+          <div class="flex items-center gap-1.5">
+            <select data-d-idx="${idx}" data-field="subject" class="text-xs font-bold bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-slate-700 shrink-0">
+              ${optionsHtml}
+            </select>
+            <input type="text" data-d-idx="${idx}" data-field="title" value="${escapeAttr(d.title)}" class="flex-1 min-w-0 text-xs font-bold bg-white border border-slate-300 rounded-lg px-2.5 py-1.5" placeholder="資料名（例：数学ワーク解答 P10〜25）">
+            <button onclick="removeDocRow(${idx})" class="text-slate-400 hover:text-rose-600 text-xs font-black px-1.5 py-1 shrink-0">✕</button>
+          </div>
+          <input type="url" data-d-idx="${idx}" data-field="url" value="${escapeAttr(d.url)}" class="w-full text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-700" placeholder="https://drive.google.com/...">
+        `;
+        dList.appendChild(div);
+      });
+
       document.getElementById("editEventTitle").value = appData.countdown?.title || "";
       document.getElementById("editEventDate").value = appData.countdown?.date || "";
     }
@@ -769,6 +865,14 @@
         const field = el.dataset.field;
         if (appData.todos[idx]) {
           appData.todos[idx][field] = el.type === "checkbox" ? el.checked : el.value;
+        }
+      });
+
+      document.querySelectorAll("#docEditList [data-d-idx]").forEach((el) => {
+        const idx = Number(el.dataset.dIdx);
+        const field = el.dataset.field;
+        if (appData.docs && appData.docs[idx]) {
+          appData.docs[idx][field] = el.value;
         }
       });
 
@@ -823,6 +927,24 @@
     function removeTodoRow(idx) {
       syncFormToMemory();
       appData.todos.splice(idx, 1);
+      renderEditForms();
+    }
+
+    function addDocRow() {
+      syncFormToMemory();
+      if (!appData.docs) appData.docs = [];
+      appData.docs.push({
+        id: "d_" + Date.now(),
+        subject: "なし",
+        title: "",
+        url: ""
+      });
+      renderEditForms();
+    }
+
+    function removeDocRow(idx) {
+      syncFormToMemory();
+      appData.docs.splice(idx, 1);
       renderEditForms();
     }
 
