@@ -1,14 +1,280 @@
-<!-- ... existing code ... -->
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Class Hub - 連絡ボード</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans JP', sans-serif;
+      background-color: #f0f9ff;
+      color: #0f172a;
+    }
+    .card {
+      background: #ffffff;
+      border-radius: 12px;
+      border: 1px solid #bae6fd;
+      box-shadow: 0 2px 6px rgba(2, 132, 199, 0.06);
+    }
+    .period-item {
+      transition: all 0.18s ease;
+    }
+    .period-item.packed {
+      background-color: #f0f9ff;
+      border-color: #7dd3fc;
+      opacity: 0.78;
+    }
+    .period-item.packed .subject-text {
+      text-decoration: line-through;
+      color: #64748b;
+    }
+    .todo-item input:checked + span {
+      text-decoration: line-through;
+      color: #94a3b8;
+    }
+    /* 縦書き教科名用（1文字ずつ縦に並べる） */
+    .vertical-subject {
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      letter-spacing: 0.05em;
+    }
+  </style>
+</head>
+<body class="pb-12">
+
+  <!-- =========================================================
+       通常画面（スマホ・タブレット用）
+       ========================================================= -->
+  <div id="normalView">
+    <!-- ヘッダー -->
+    <header class="bg-gradient-to-r from-sky-500 to-blue-600 text-white px-5 pt-5 pb-6 rounded-b-3xl shadow-md">
+      <div class="max-w-lg mx-auto">
+        <div class="flex justify-between items-center mb-2">
+          <span class="text-xs font-bold bg-white/20 px-2.5 py-0.5 rounded-full backdrop-blur-sm">連絡ボード</span>
+          <div class="flex items-center gap-2">
+            <button onclick="openPresentMode()" class="text-xs font-bold bg-sky-950/30 hover:bg-sky-950/50 text-white px-3 py-1.5 rounded-lg transition flex items-center gap-1 border border-white/20">
+              <span>📺 プレゼン画面</span>
+            </button>
+            <button id="editToggleBtn" onclick="handleEditToggle()" class="text-xs font-bold bg-white text-blue-700 hover:bg-sky-50 px-3 py-1.5 rounded-lg shadow-sm transition flex items-center gap-1">
+              <span>🔒 編集モード</span>
+            </button>
+          </div>
+        </div>
+        <div class="flex justify-between items-end mt-2">
+          <div>
+            <h1 class="text-2xl font-black tracking-tight">Class Hub</h1>
+            <p class="text-xs text-sky-100 mt-0.5" id="lastUpdatedText">読み込み中...</p>
+          </div>
+          <button onclick="fetchCloudData(true)" class="text-xs bg-white/15 hover:bg-white/25 px-2.5 py-1.5 rounded-lg font-bold transition">
+            ↻ 最新取得
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 編集モード案内バナー -->
+    <div id="editBanner" class="hidden max-w-lg mx-auto px-4 mt-4">
+      <div class="bg-amber-50 border border-amber-300 text-amber-900 rounded-xl p-3 text-xs flex items-center justify-between shadow-sm">
+        <div>
+          <span class="font-bold block">✏️ 編集モード中</span>
+          <span>書き換えたら一番下の「保存してみんなに共有」を押してね</span>
+        </div>
+        <button onclick="exitEditMode()" class="bg-amber-200 hover:bg-amber-300 text-amber-950 font-bold px-2.5 py-1 rounded-lg">終了</button>
+      </div>
+    </div>
+
+    <!-- メインコンテンツ -->
+    <main class="max-w-lg mx-auto px-4 mt-5 space-y-5">
+
+      <!-- ① 時間割＆持ち物 -->
+      <section class="card p-4">
+        <div class="flex justify-between items-center mb-2">
+          <h2 class="font-bold text-base flex items-center gap-1.5 text-slate-800">
+            <span class="text-sky-500">🎒</span> <span id="viewDateLabel">明日</span>の時間割・持ち物
+          </h2>
+          <span id="packProgress" class="text-xs font-bold text-sky-700 bg-sky-100 px-2.5 py-0.5 rounded-full">0 / 0 準備OK</span>
+        </div>
+        <p id="viewHintText" class="text-[11px] text-slate-500 mb-3">※ 授業をタップするとカバンに詰めたチェックができます</p>
+
+        <!-- 閲覧リスト -->
+        <div id="scheduleList" class="space-y-2.5"></div>
+
+        <!-- 編集フォーム -->
+        <div id="scheduleEditArea" class="hidden space-y-3 mt-2">
+          <div class="bg-sky-50 p-2.5 rounded-xl border border-sky-200 flex items-center justify-between">
+            <span class="text-xs font-bold text-sky-900">いつの時間割？</span>
+            <input type="text" id="editDateLabel" class="w-40 text-xs font-bold bg-white border border-sky-300 rounded-lg px-2.5 py-1.5 text-slate-800" placeholder="例：12/8(火)">
+          </div>
+          <div id="scheduleEditList" class="space-y-2.5"></div>
+          <button onclick="addScheduleRow()" class="w-full py-2 border-2 border-dashed border-sky-300 text-sky-600 font-bold text-xs rounded-xl hover:bg-sky-50 transition">
+            ＋ コマを追加する（7限など）
+          </button>
+        </div>
+      </section>
+
+      <!-- ② 提出物・課題リスト -->
+      <section class="card p-4">
+        <div class="flex justify-between items-center mb-3">
+          <h2 class="font-bold text-base flex items-center gap-1.5 text-slate-800">
+            <span class="text-blue-500">📌</span> 提出物・やる事リスト
+          </h2>
+          <span class="text-[11px] text-slate-400">※チェックは自分の端末に保存</span>
+        </div>
+
+        <!-- 閲覧リスト -->
+        <ul id="todoList" class="space-y-2.5"></ul>
+
+        <!-- 編集フォーム -->
+        <div id="todoEditArea" class="hidden space-y-2 mt-2">
+          <div id="todoEditList" class="space-y-2"></div>
+          <button onclick="addTodoRow()" class="w-full py-2 border-2 border-dashed border-blue-300 text-blue-600 font-bold text-xs rounded-xl hover:bg-blue-50 transition">
+            ＋ 提出物を追加する
+          </button>
+        </div>
+      </section>
+
+      <!-- ③ 配布プリント・PDF資料 -->
+      <section class="card p-4">
+        <div class="flex justify-between items-center mb-3">
+          <h2 class="font-bold text-base flex items-center gap-1.5 text-slate-800">
+            <span class="text-rose-500">📄</span> 配布プリント・PDF資料
+          </h2>
+          <span class="text-[11px] text-slate-400">タップで資料を開く</span>
+        </div>
+
+        <!-- 閲覧リスト -->
+        <div id="docList" class="space-y-2"></div>
+
+        <!-- 編集フォーム -->
+        <div id="docEditArea" class="hidden space-y-2 mt-2">
+          <p class="text-[11px] text-slate-500 bg-slate-50 p-2 rounded-lg border border-slate-200">
+            💡 Googleドライブ等にPDFを置き、「リンクを知っている全員」に共有したURLを貼ってね
+          </p>
+          <div id="docEditList" class="space-y-2"></div>
+          <button onclick="addDocRow()" class="w-full py-2 border-2 border-dashed border-rose-300 text-rose-600 font-bold text-xs rounded-xl hover:bg-rose-50 transition">
+            ＋ PDF・プリント資料を追加する
+          </button>
+        </div>
+      </section>
+
+      <!-- ④ カウントダウン -->
+      <section class="bg-gradient-to-br from-sky-500 to-blue-700 text-white rounded-2xl p-4 shadow-sm">
+        <div id="countdownView" class="flex justify-between items-center">
+          <div>
+            <span class="text-[11px] font-bold text-sky-200 uppercase tracking-wider">NEXT EVENT</span>
+            <h3 id="viewEventTitle" class="font-bold text-base mt-0.5">テスト</h3>
+            <p id="viewEventDate" class="text-xs text-sky-100 mt-1">目標日: --</p>
+          </div>
+          <div class="text-right bg-white/15 px-3.5 py-2 rounded-xl backdrop-blur-sm border border-white/10">
+            <span class="text-xs text-sky-100 block">あと</span>
+            <span id="viewDaysLeft" class="text-3xl font-black text-white">--</span>
+            <span class="text-xs font-bold text-sky-100">日</span>
+          </div>
+        </div>
+
+        <div id="countdownEdit" class="hidden space-y-2.5 text-slate-800">
+          <div class="text-xs font-bold text-white">📅 カウントダウン設定</div>
+          <div class="grid grid-cols-2 gap-2">
+            <input type="text" id="editEventTitle" class="text-xs bg-white rounded-lg px-2.5 py-2 font-bold" placeholder="イベント名">
+            <input type="date" id="editEventDate" class="text-xs bg-white rounded-lg px-2.5 py-2 font-bold">
+          </div>
+        </div>
+      </section>
+
+      <!-- 保存ボタン（編集モード時のみ表示） -->
+      <div id="saveActionArea" class="hidden pt-1 pb-4">
+        <button id="saveBtn" onclick="saveToCloud()" class="w-full py-3.5 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white font-black text-sm rounded-2xl shadow-lg transition flex items-center justify-center gap-2">
+          <span>☁️ 保存してみんなに共有する</span>
+        </button>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- =========================================================
+       テレビ・電子黒板向け プレゼン画面モード（黒板式時間割＋カード型課題）
+       ========================================================= -->
+  <div id="presentMode" class="hidden fixed inset-0 bg-gradient-to-br from-sky-50 via-sky-100 to-blue-100 z-40 p-4 md:p-6 flex flex-col justify-between overflow-y-auto">
+    <!-- 上部ヘッダーバー -->
+    <div class="flex items-center justify-between bg-gradient-to-r from-sky-500 to-blue-700 text-white px-5 py-3.5 rounded-xl shadow-md mb-4 shrink-0">
+      <div class="flex items-center gap-3 md:gap-4 flex-wrap">
+        <span class="bg-white/20 text-xs font-black px-2.5 py-1 rounded-lg tracking-wider">CLASS HUB</span>
+        <span class="text-2xl md:text-4xl font-black tracking-tight" id="presDateLabel">明日</span>
+        <span class="text-base md:text-2xl font-bold text-sky-100">の時間割・持ち物・連絡</span>
+      </div>
+
+      <div class="flex items-center gap-3 md:gap-4">
+        <span class="text-xs text-sky-100 hidden sm:inline" id="presUpdatedText"></span>
+        <button onclick="closePresentMode()" class="bg-white/20 hover:bg-white/30 text-white font-black text-sm px-4 py-2 rounded-lg transition border border-white/25">
+          ✕ 閉じる
+        </button>
+      </div>
+    </div>
+
+    <!-- 中央メイン：左に黒板式2列時間割（8カラム）、右に提出物＆カウントダウン（4カラム） -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 min-h-0 items-stretch">
+      <!-- 左側：左列に1・2・3、右列に4・5・6 の2列 -->
+      <div class="lg:col-span-8 bg-white/60 rounded-2xl p-3 md:p-4 border border-sky-200 grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4 min-h-0">
+        <!-- 左列（1〜3限） -->
+        <div id="presLeftCol" class="flex flex-col gap-3 md:gap-4 justify-between"></div>
+        <!-- 右列（4〜6限） -->
+        <div id="presRightCol" class="flex flex-col gap-3 md:gap-4 justify-between"></div>
+      </div>
+
+      <!-- 右側：カード型「提出物・やる事リスト」＆「NEXT EVENT」 -->
+      <div class="lg:col-span-4 flex flex-col gap-5 justify-between">
+        <div class="bg-white rounded-2xl p-5 shadow-md border border-sky-200 flex-1 flex flex-col">
+          <h2 class="text-xl font-black text-slate-800 mb-3 flex items-center gap-2 shrink-0">
+            <span class="text-blue-500">📌</span> 提出物・やる事
+          </h2>
+          <ul id="presTodoList" class="space-y-2.5 flex-1"></ul>
+        </div>
+
+        <div class="bg-gradient-to-br from-sky-500 to-blue-700 text-white rounded-2xl p-5 shadow-md flex items-center justify-between shrink-0">
+          <div>
+            <span class="text-xs font-bold text-sky-200 uppercase tracking-wider">NEXT EVENT</span>
+            <h3 id="presEventTitle" class="text-2xl font-black mt-1">テスト</h3>
+            <p id="presEventDate" class="text-sm text-sky-100 mt-1">目標日: --</p>
+          </div>
+          <div class="text-right bg-white/15 px-4 py-3 rounded-2xl border border-white/15">
+            <span class="text-xs text-sky-100 block">あと</span>
+            <span id="presDaysLeft" class="text-5xl font-black text-white">--</span>
+            <span class="text-lg font-bold text-sky-100">日</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 合言葉モーダル（編集モード認証用） -->
+  <div id="authModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-xl border border-sky-100">
+      <div class="text-center mb-4">
+        <div class="w-10 h-10 bg-sky-100 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-2 text-lg">🔑</div>
+        <h3 class="font-bold text-base text-slate-800">編集モードのロック解除</h3>
+        <p class="text-xs text-slate-500 mt-1">クラス係の合言葉を入力してください</p>
+      </div>
+      <input type="password" id="passInput" placeholder="合言葉を入力" class="w-full border border-slate-300 focus:border-sky-500 focus:outline-none rounded-xl px-3.5 py-2.5 text-center font-bold tracking-widest text-sm mb-2">
+      <p id="passError" class="hidden text-xs text-rose-500 text-center font-bold mb-3">合言葉が違います</p>
+      <div class="flex gap-2">
+        <button onclick="closeAuthModal()" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition">キャンセル</button>
+        <button onclick="verifyPasscode()" class="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl transition">解除する</button>
+      </div>
+    </div>
+  </div>
+
   <!-- トースト通知 -->
   <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-lg shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50"></div>
 
   <script>
     // ==========================================
-    // ★ここだけ自分のFirebase Realtime DatabaseのURLと合言葉に書き換える！
-    // 例: "https://class-hub-2026-default-rtdb.asia-southeast1.firebasedatabase.app"
+    // ★ここだけ自分のJSONBin情報と合言葉に書き換える！
     // ==========================================
     const CONFIG = {
-      FIREBASE_DB_URL: "https://classhub3-4-default-rtdb.asia-southeast1.firebasedatabase.app/",
+      BIN_ID: "6b12dcc59ae09061bb97b51a",
+      API_KEY: "$2a$10$LDjcG3Z2ArsXG3ohJ/a24u5sZ51G8YtQ4t7G.k3OEeD/armLMMP/W",
       PASSCODE: "n2634"
     };
 
@@ -49,51 +315,41 @@
       const t = document.getElementById("toast");
       t.textContent = msg;
       t.classList.remove("opacity-0");
-      setTimeout(() => t.classList.add("opacity-0"), 2800);
-    }
-
-    function getDbEndpoint() {
-      const base = CONFIG.FIREBASE_DB_URL.replace(/\/+$/, "");
-      return `${base}/board.json`;
+      setTimeout(() => t.classList.add("opacity-0"), 2600);
     }
 
     // ==========================================
-    // Firebase Realtime Database REST API（キャッシュ完全無効・全員確実取得）
+    // JSONBin クラウド読み込み＆保存
     // ==========================================
     async function fetchCloudData(manual = false) {
-      if (!CONFIG.FIREBASE_DB_URL || CONFIG.FIREBASE_DB_URL.includes("ここに")) {
+      if (!CONFIG.BIN_ID || CONFIG.BIN_ID.includes("ここに")) {
+        document.getElementById("lastUpdatedText").textContent = "※ CONFIGにBIN_IDとAPI_KEYを設定してください";
         renderAll();
         return;
       }
-      document.getElementById("lastUpdatedText").textContent = "⏳ 最新の連絡を取得中...";
+
       try {
-        const url = `${getDbEndpoint()}?t=${Date.now()}`;
-        const res = await fetch(url, {
-          method: "GET",
-          cache: "no-store"
+        const res = await fetch(`https://api.jsonbin.io/v3/b/${CONFIG.BIN_ID}/latest`, {
+          headers: { "X-Master-Key": CONFIG.API_KEY }
         });
-        if (!res.ok) throw new Error("HTTP " + res.status);
+        if (!res.ok) throw new Error("Fetch failed");
         const json = await res.json();
-        if (json && typeof json === "object") {
+        if (json && json.record) {
           appData = {
             ...DEFAULT_DATA,
-            ...json
+            ...json.record
           };
         }
         renderAll();
         if (manual) showToast("🔄 最新の連絡を読み込みました");
       } catch (err) {
         console.error(err);
-        document.getElementById("lastUpdatedText").textContent = "⚠️ 読み込みエラー（再試行してね）";
-        showToast("⚠️ 通信に失敗しました。再読み込みしてみてね");
+        document.getElementById("lastUpdatedText").textContent = "読み込みエラー（再読み込みしてね）";
+        renderAll();
       }
     }
 
     async function saveToCloud() {
-      if (!CONFIG.FIREBASE_DB_URL || CONFIG.FIREBASE_DB_URL.includes("ここに")) {
-        showToast("⚠️ コード内の FIREBASE_DB_URL を設定してね");
-        return;
-      }
       syncFormToMemory();
       const now = new Date();
       appData.updatedAt = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
@@ -103,19 +359,20 @@
       btn.innerHTML = "<span>⏳ 保存中...</span>";
 
       try {
-        const res = await fetch(getDbEndpoint(), {
+        const res = await fetch(`https://api.jsonbin.io/v3/b/${CONFIG.BIN_ID}`, {
           method: "PUT",
           headers: {
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
+            "X-Master-Key": CONFIG.API_KEY
           },
           body: JSON.stringify(appData)
         });
-        if (!res.ok) throw new Error("Save failed: " + res.status);
+        if (!res.ok) throw new Error("Save failed");
         exitEditMode();
         showToast("☁️ 保存してみんなに共有しました！");
       } catch (err) {
         console.error(err);
-        showToast("⚠️ 保存に失敗しました（URLまたはルールを確認してね）");
+        showToast("⚠️ 保存に失敗しました。設定を確認してね");
       } finally {
         btn.disabled = false;
         btn.innerHTML = "<span>☁️ 保存してみんなに共有する</span>";
@@ -123,4 +380,588 @@
     }
 
     function renderAll() {
-<!-- ... existing code ... -->
+      document.getElementById("lastUpdatedText").textContent = appData.updatedAt ? `最終更新: ${appData.updatedAt}` : "連絡ボード";
+      renderScheduleView();
+      renderTodoView();
+      renderDocView();
+      renderCountdownView();
+      if (!document.getElementById("presentMode").classList.contains("hidden")) {
+        renderPresentMode();
+      }
+      if (isEditMode) renderEditForms();
+    }
+
+    // ==========================================
+    // ① 時間割＆持ち物レンダリング
+    // ==========================================
+    function renderScheduleView() {
+      document.getElementById("viewDateLabel").textContent = appData.dateLabel || "明日";
+      const list = document.getElementById("scheduleList");
+      list.innerHTML = "";
+      const packedMap = getLocalMap(PACK_STORAGE_KEY);
+      let packedCount = 0;
+
+      if (!appData.schedule || appData.schedule.length === 0) {
+        list.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">時間割が登録されていません</p>';
+        document.getElementById("packProgress").textContent = "0 / 0 準備OK";
+        return;
+      }
+
+      appData.schedule.forEach((item) => {
+        const isPacked = !!packedMap[item.id];
+        if (isPacked) packedCount++;
+
+        const div = document.createElement("div");
+        div.onclick = () => {
+          if (isEditMode) return;
+          const map = getLocalMap(PACK_STORAGE_KEY);
+          map[item.id] = !map[item.id];
+          setLocalMap(PACK_STORAGE_KEY, map);
+          renderScheduleView();
+        };
+        div.className = `period-item cursor-pointer rounded-xl p-3 border flex items-start gap-3 select-none ${
+          isPacked
+            ? "packed border-sky-300"
+            : item.isChanged
+            ? "bg-sky-50/80 border-sky-400"
+            : "bg-white border-slate-200 hover:border-sky-300"
+        }`;
+
+        div.innerHTML = `
+          <div class="flex flex-col items-center shrink-0 pt-0.5">
+            <span class="text-[11px] font-black px-2 py-0.5 rounded-md ${
+              item.isChanged ? "bg-sky-500 text-white" : "bg-blue-900 text-white"
+            }">${escapeHtml(item.period)}</span>
+            <div class="mt-2 w-5 h-5 rounded-md border-2 flex items-center justify-center transition ${
+              isPacked ? "bg-sky-500 border-sky-500 text-white" : "border-slate-300 bg-white"
+            }">
+              ${isPacked ? '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path></svg>' : ""}
+            </div>
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="subject-text font-black text-sm text-slate-800">${escapeHtml(item.subject || "未設定")}</span>
+              ${item.isChanged ? '<span class="text-[10px] font-black bg-sky-100 text-blue-700 border border-sky-300 px-1.5 py-0.5 rounded">時間割変更</span>' : ""}
+            </div>
+            <div class="mt-1.5 flex items-start gap-1.5">
+              <span class="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-100 px-1.5 py-0.5 rounded shrink-0">持ち物</span>
+              <span class="text-xs font-medium text-slate-700 leading-relaxed">${escapeHtml(item.items || "なし")}</span>
+            </div>
+            ${item.note ? `<p class="mt-1.5 text-[11px] font-medium text-slate-600 flex items-center gap-1"><span>💡</span><span>${escapeHtml(item.note)}</span></p>` : ""}
+          </div>
+        `;
+        list.appendChild(div);
+      });
+
+      document.getElementById("packProgress").textContent = `${packedCount} / ${appData.schedule.length} 準備OK`;
+    }
+
+    // ==========================================
+    // ② 提出物・課題リストレンダリング
+    // ==========================================
+    const SCHEDULE_SUBJECT_OPTIONS = ["未設定", "国語", "数学", "英語", "理科", "社会", "音楽", "美術", "保健体育", "技術", "家庭", "道徳", "総合", "学活", "その他"];
+    const SUBJECT_OPTIONS = ["なし", "国語", "数学", "英語", "理科", "社会", "音楽", "美術", "保健体育", "技術", "家庭", "道徳", "総合", "学活", "その他"];
+
+    function getSubjectBadgeClass(subj) {
+      const map = {
+        "国語": "bg-rose-100 text-rose-700 border-rose-200",
+        "数学": "bg-blue-100 text-blue-700 border-blue-200",
+        "英語": "bg-purple-100 text-purple-700 border-purple-200",
+        "理科": "bg-emerald-100 text-emerald-700 border-emerald-200",
+        "社会": "bg-amber-100 text-amber-800 border-amber-200",
+        "音楽": "bg-pink-100 text-pink-700 border-pink-200",
+        "美術": "bg-orange-100 text-orange-700 border-orange-200",
+        "保健体育": "bg-lime-100 text-lime-800 border-lime-200",
+        "技術": "bg-cyan-100 text-cyan-800 border-cyan-200",
+        "家庭": "bg-teal-100 text-teal-800 border-teal-200",
+        "道徳": "bg-indigo-100 text-indigo-700 border-indigo-200",
+        "総合": "bg-sky-100 text-sky-700 border-sky-200",
+        "学活": "bg-violet-100 text-violet-700 border-violet-200"
+      };
+      return map[subj] || "bg-slate-200 text-slate-700 border-slate-300";
+    }
+
+    function renderTodoView() {
+      const list = document.getElementById("todoList");
+      list.innerHTML = "";
+      const todoMap = getLocalMap(TODO_STORAGE_KEY);
+
+      if (!appData.todos || appData.todos.length === 0) {
+        list.innerHTML = '<li class="text-xs text-slate-400 text-center py-3">現在、提出物・やる事はありません 🎉</li>';
+        return;
+      }
+
+      appData.todos.forEach((todo) => {
+        const checked = !!todoMap[todo.id];
+        const hasSubject = todo.subject && todo.subject !== "なし";
+        const subjBadge = hasSubject
+          ? `<span class="text-[10px] font-black px-1.5 py-0.5 rounded border shrink-0 ${getSubjectBadgeClass(todo.subject)}">${escapeHtml(todo.subject)}</span>`
+          : "";
+
+        const li = document.createElement("li");
+        li.className = "todo-item flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80";
+        li.innerHTML = `
+          <label class="flex items-center gap-2.5 cursor-pointer flex-1 min-w-0">
+            <input type="checkbox" ${checked ? "checked" : ""} class="w-4 h-4 accent-sky-500 rounded shrink-0">
+            <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+              ${subjBadge}
+              <span class="text-xs font-bold text-slate-800 transition leading-snug">${escapeHtml(todo.text)}</span>
+            </div>
+          </label>
+          ${todo.deadline ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-md shrink-0 ${
+            todo.urgent ? "bg-rose-100 text-rose-700 border border-rose-200" : "bg-sky-100 text-sky-700"
+          }">${escapeHtml(todo.deadline)}</span>` : ""}
+        `;
+        li.querySelector("input").addEventListener("change", (e) => {
+          const map = getLocalMap(TODO_STORAGE_KEY);
+          map[todo.id] = e.target.checked;
+          setLocalMap(TODO_STORAGE_KEY, map);
+        });
+        list.appendChild(li);
+      });
+    }
+
+    // ==========================================
+    // ③ 配布プリント・PDF資料レンダリング
+    // ==========================================
+    function renderDocView() {
+      const list = document.getElementById("docList");
+      list.innerHTML = "";
+
+      if (!appData.docs || appData.docs.length === 0) {
+        list.innerHTML = '<p class="text-xs text-slate-400 text-center py-2.5">現在、共有中のPDF・プリント資料はありません</p>';
+        return;
+      }
+
+      appData.docs.forEach((doc) => {
+        const hasSubject = doc.subject && doc.subject !== "なし";
+        const subjBadge = hasSubject
+          ? `<span class="text-[10px] font-black px-1.5 py-0.5 rounded border shrink-0 ${getSubjectBadgeClass(doc.subject)}">${escapeHtml(doc.subject)}</span>`
+          : "";
+
+        const safeUrl = (doc.url || "").trim();
+        const a = document.createElement("a");
+        a.href = safeUrl || "#";
+        if (safeUrl) {
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+        } else {
+          a.onclick = (e) => {
+            e.preventDefault();
+            showToast("⚠️ URLが設定されていません");
+          };
+        }
+        a.className = "flex items-center justify-between gap-2 p-2.5 rounded-xl bg-rose-50/60 hover:bg-rose-100/70 border border-rose-200/80 transition group";
+        a.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-base shrink-0">📑</span>
+            ${subjBadge}
+            <span class="text-xs font-bold text-slate-800 truncate group-hover:text-rose-700 transition">${escapeHtml(doc.title || "無題の資料")}</span>
+          </div>
+          <span class="text-[11px] font-black text-rose-600 bg-white px-2 py-0.5 rounded-md border border-rose-200 shrink-0">開く ↗</span>
+        `;
+        list.appendChild(a);
+      });
+    }
+
+    // ==========================================
+    // ④ カウントダウン計算＆レンダリング
+    // ==========================================
+    function calcDaysLeft(dateStr) {
+      if (!dateStr) return "--";
+      const target = new Date(dateStr + "T00:00:00");
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const diff = Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+      return diff >= 0 ? diff : 0;
+    }
+
+    function renderCountdownView() {
+      const title = appData.countdown?.title || "次のイベント";
+      const dateStr = appData.countdown?.date || "";
+      document.getElementById("viewEventTitle").textContent = title;
+      document.getElementById("viewEventDate").textContent = dateStr ? `目標日: ${dateStr}` : "目標日: 未設定";
+      document.getElementById("viewDaysLeft").textContent = calcDaysLeft(dateStr);
+    }
+
+    // ==========================================
+    // プレゼン画面（黒板式2列・縦書き時間割＋カード型課題）
+    // ==========================================
+    function openPresentMode() {
+      renderPresentMode();
+      document.getElementById("presentMode").classList.remove("hidden");
+    }
+
+    function closePresentMode() {
+      document.getElementById("presentMode").classList.add("hidden");
+    }
+
+    function createPresPeriodCard(item) {
+      const periodNum = (item.period || "").replace("限", "");
+      const card = document.createElement("div");
+      card.className = `flex-1 rounded-2xl p-3 md:p-4 border-2 shadow-sm flex items-center gap-3 md:gap-4 min-h-[115px] ${
+        item.isChanged
+          ? "bg-amber-50 border-amber-400"
+          : "bg-white border-sky-200"
+      }`;
+
+      card.innerHTML = `
+        <!-- 左端：時限の大きな数字 -->
+        <div class="w-12 md:w-14 shrink-0 flex flex-col items-center justify-center border-r-2 border-slate-100 pr-2 md:pr-3 self-stretch">
+          <span class="text-3xl md:text-4xl font-black leading-none ${
+            item.isChanged ? "text-amber-600" : "text-blue-900"
+          }">${escapeHtml(periodNum)}</span>
+          ${item.isChanged ? '<span class="mt-1.5 text-[10px] font-black bg-amber-500 text-white px-1.5 py-0.5 rounded">変更</span>' : ""}
+        </div>
+
+        <!-- 中央：縦書きの教科名 -->
+        <div class="w-14 md:w-16 shrink-0 flex items-center justify-center self-stretch">
+          <div class="vertical-subject font-black text-2xl md:text-3xl text-slate-900 leading-none select-none">
+            ${escapeHtml(item.subject || "未設定")}
+          </div>
+        </div>
+
+        <!-- 右側：持ち物・メモ -->
+        <div class="flex-1 min-w-0 bg-sky-50/80 border border-sky-100 rounded-xl p-2.5 md:p-3 self-stretch flex flex-col justify-center">
+          <div class="text-xs font-black text-blue-700 mb-1">持ち物：</div>
+          <div class="text-base md:text-lg font-bold text-slate-800 leading-snug break-words">
+            ${escapeHtml(item.items || "なし")}
+          </div>
+          ${item.note ? `<div class="mt-1.5 text-xs font-bold text-slate-600 bg-white/80 px-2 py-1 rounded-md border border-slate-200/80">💡 ${escapeHtml(item.note)}</div>` : ""}
+        </div>
+      `;
+      return card;
+    }
+
+    function renderPresentMode() {
+      document.getElementById("presDateLabel").textContent = appData.dateLabel || "明日";
+      document.getElementById("presUpdatedText").textContent = appData.updatedAt ? `更新: ${appData.updatedAt}` : "";
+
+      const leftCol = document.getElementById("presLeftCol");
+      const rightCol = document.getElementById("presRightCol");
+      leftCol.innerHTML = "";
+      rightCol.innerHTML = "";
+
+      const schedule = appData.schedule || [];
+      const splitIndex = Math.ceil(schedule.length / 2);
+      const leftItems = schedule.slice(0, splitIndex);
+      const rightItems = schedule.slice(splitIndex);
+
+      leftItems.forEach((item) => leftCol.appendChild(createPresPeriodCard(item)));
+      rightItems.forEach((item) => rightCol.appendChild(createPresPeriodCard(item)));
+
+      const presTodoList = document.getElementById("presTodoList");
+      presTodoList.innerHTML = "";
+      if (!appData.todos || appData.todos.length === 0) {
+        presTodoList.innerHTML = '<li class="text-sm text-slate-400 text-center py-6">提出物はありません 🎉</li>';
+      } else {
+        appData.todos.forEach((todo) => {
+          const hasSubject = todo.subject && todo.subject !== "なし";
+          const subjBadge = hasSubject
+            ? `<span class="text-xs font-black px-2 py-0.5 rounded border shrink-0 ${getSubjectBadgeClass(todo.subject)}">${escapeHtml(todo.subject)}</span>`
+            : "";
+
+          const li = document.createElement("li");
+          li.className = "flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200";
+          li.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0 flex-wrap">
+              ${subjBadge}
+              <span class="text-base font-bold text-slate-800 leading-snug">${escapeHtml(todo.text)}</span>
+            </div>
+            ${todo.deadline ? `<span class="text-xs font-black px-2.5 py-1 rounded-lg shrink-0 ${
+              todo.urgent ? "bg-rose-100 text-rose-700 border border-rose-200" : "bg-sky-100 text-sky-700"
+            }">${escapeHtml(todo.deadline)}</span>` : ""}
+          `;
+          presTodoList.appendChild(li);
+        });
+      }
+
+      const title = appData.countdown?.title || "次のイベント";
+      const dateStr = appData.countdown?.date || "";
+      document.getElementById("presEventTitle").textContent = title;
+      document.getElementById("presEventDate").textContent = dateStr ? `目標日: ${dateStr}` : "目標日: 未設定";
+      document.getElementById("presDaysLeft").textContent = calcDaysLeft(dateStr);
+    }
+
+    // ==========================================
+    // 編集モード＆合言葉認証
+    // ==========================================
+    function handleEditToggle() {
+      if (isEditMode) {
+        exitEditMode();
+        return;
+      }
+      document.getElementById("passInput").value = "";
+      document.getElementById("passError").classList.add("hidden");
+      document.getElementById("authModal").classList.remove("hidden");
+      setTimeout(() => document.getElementById("passInput").focus(), 100);
+    }
+
+    function closeAuthModal() {
+      document.getElementById("authModal").classList.add("hidden");
+    }
+
+    function verifyPasscode() {
+      const val = document.getElementById("passInput").value.trim();
+      if (val === CONFIG.PASSCODE) {
+        closeAuthModal();
+        enterEditMode();
+      } else {
+        document.getElementById("passError").classList.remove("hidden");
+      }
+    }
+
+    const passInputEl = document.getElementById("passInput");
+    if (passInputEl) {
+      passInputEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") verifyPasscode();
+      });
+    }
+
+    function enterEditMode() {
+      isEditMode = true;
+      document.getElementById("editToggleBtn").innerHTML = "<span>🔓 編集中</span>";
+      document.getElementById("editBanner").classList.remove("hidden");
+      document.getElementById("scheduleList").classList.add("hidden");
+      document.getElementById("viewHintText").classList.add("hidden");
+      document.getElementById("scheduleEditArea").classList.remove("hidden");
+      document.getElementById("todoList").classList.add("hidden");
+      document.getElementById("todoEditArea").classList.remove("hidden");
+      document.getElementById("docList").classList.add("hidden");
+      document.getElementById("docEditArea").classList.remove("hidden");
+      document.getElementById("countdownView").classList.add("hidden");
+      document.getElementById("countdownEdit").classList.remove("hidden");
+      document.getElementById("saveActionArea").classList.remove("hidden");
+      renderEditForms();
+    }
+
+    function exitEditMode() {
+      isEditMode = false;
+      document.getElementById("editToggleBtn").innerHTML = "<span>🔒 編集モード</span>";
+      document.getElementById("editBanner").classList.add("hidden");
+      document.getElementById("scheduleList").classList.remove("hidden");
+      document.getElementById("viewHintText").classList.remove("hidden");
+      document.getElementById("scheduleEditArea").classList.add("hidden");
+      document.getElementById("todoList").classList.remove("hidden");
+      document.getElementById("todoEditArea").classList.remove("hidden");
+      document.getElementById("docList").classList.remove("hidden");
+      document.getElementById("docEditArea").classList.add("hidden");
+      document.getElementById("countdownView").classList.remove("hidden");
+      document.getElementById("countdownEdit").classList.add("hidden");
+      document.getElementById("saveActionArea").classList.add("hidden");
+      renderAll();
+    }
+
+    function renderEditForms() {
+      document.getElementById("editDateLabel").value = appData.dateLabel || "";
+
+      const sList = document.getElementById("scheduleEditList");
+      sList.innerHTML = "";
+      appData.schedule.forEach((item, idx) => {
+        const currentSubj = item.subject || "未設定";
+        const subjList = SCHEDULE_SUBJECT_OPTIONS.includes(currentSubj)
+          ? SCHEDULE_SUBJECT_OPTIONS
+          : [currentSubj, ...SCHEDULE_SUBJECT_OPTIONS];
+        const scheduleOptionsHtml = subjList.map(
+          (subj) => `<option value="${escapeAttr(subj)}" ${currentSubj === subj ? "selected" : ""}>${escapeHtml(subj)}</option>`
+        ).join("");
+
+        const div = document.createElement("div");
+        div.className = "p-3 rounded-lg border border-sky-200 bg-sky-50/50 space-y-2";
+        div.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <input type="text" data-s-idx="${idx}" data-field="period" value="${escapeAttr(item.period)}" class="w-16 text-xs font-black bg-blue-900 text-white text-center rounded-md py-1.5" placeholder="1限">
+            <select data-s-idx="${idx}" data-field="subject" class="flex-1 text-xs font-bold bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-800">
+              ${scheduleOptionsHtml}
+            </select>
+            <label class="flex items-center gap-1 text-[11px] font-bold text-blue-800 shrink-0 cursor-pointer">
+              <input type="checkbox" data-s-idx="${idx}" data-field="isChanged" ${item.isChanged ? "checked" : ""} class="accent-sky-500"> 変更
+            </label>
+            <button onclick="removeScheduleRow(${idx})" class="text-slate-400 hover:text-rose-600 text-xs font-black px-1.5 py-1">✕</button>
+          </div>
+          <input type="text" data-s-idx="${idx}" data-field="items" value="${escapeAttr(item.items)}" class="w-full text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5" placeholder="持ち物（例：教科書・ワーク）">
+          <input type="text" data-s-idx="${idx}" data-field="note" value="${escapeAttr(item.note)}" class="w-full text-[11px] bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-slate-600" placeholder="メモ（任意）">
+        `;
+        sList.appendChild(div);
+      });
+
+      const tList = document.getElementById("todoEditList");
+      tList.innerHTML = "";
+      appData.todos.forEach((t, idx) => {
+        const currentSubj = t.subject || "なし";
+        const optionsHtml = SUBJECT_OPTIONS.map(
+          (subj) => `<option value="${subj}" ${currentSubj === subj ? "selected" : ""}>${subj}</option>`
+        ).join("");
+        const isFirst = idx === 0;
+        const isLast = idx === appData.todos.length - 1;
+
+        const div = document.createElement("div");
+        div.className = "bg-slate-50 p-2.5 rounded-lg border border-slate-200 space-y-2";
+        div.innerHTML = `
+          <div class="flex items-center gap-1.5">
+            <div class="flex flex-col shrink-0 gap-0.5">
+              <button onclick="moveTodoRow(${idx}, -1)" ${isFirst ? "disabled" : ""} class="text-[10px] leading-none px-1.5 py-0.5 rounded bg-white border border-slate-300 ${isFirst ? "opacity-30 cursor-not-allowed" : "hover:bg-sky-100 text-slate-700"}" title="上へ">▲</button>
+              <button onclick="moveTodoRow(${idx}, 1)" ${isLast ? "disabled" : ""} class="text-[10px] leading-none px-1.5 py-0.5 rounded bg-white border border-slate-300 ${isLast ? "opacity-30 cursor-not-allowed" : "hover:bg-sky-100 text-slate-700"}" title="下へ">▼</button>
+            </div>
+            <select data-t-idx="${idx}" data-field="subject" class="text-xs font-bold bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-slate-700 shrink-0">
+              ${optionsHtml}
+            </select>
+            <input type="text" data-t-idx="${idx}" data-field="text" value="${escapeAttr(t.text)}" class="flex-1 min-w-0 text-xs font-bold bg-white border border-slate-300 rounded-lg px-2.5 py-1.5" placeholder="提出物・課題の内容">
+            <button onclick="removeTodoRow(${idx})" class="text-slate-400 hover:text-rose-600 text-xs font-black px-1.5 py-1 shrink-0">✕</button>
+          </div>
+          <div class="flex items-center justify-between gap-2 pl-1">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] font-bold text-slate-500">期限:</span>
+              <input type="text" data-t-idx="${idx}" data-field="deadline" value="${escapeAttr(t.deadline)}" class="w-28 text-xs bg-white border border-slate-300 rounded-lg px-2 py-1 text-center" placeholder="例: 明日まで">
+            </div>
+            <label class="flex items-center gap-1 text-[11px] font-bold text-rose-600 shrink-0 cursor-pointer">
+              <input type="checkbox" data-t-idx="${idx}" data-field="urgent" ${t.urgent ? "checked" : ""} class="accent-rose-500"> 急ぎ（赤表示）
+            </label>
+          </div>
+        `;
+        tList.appendChild(div);
+      });
+
+      const dList = document.getElementById("docEditList");
+      dList.innerHTML = "";
+      (appData.docs || []).forEach((d, idx) => {
+        const currentSubj = d.subject || "なし";
+        const optionsHtml = SUBJECT_OPTIONS.map(
+          (subj) => `<option value="${subj}" ${currentSubj === subj ? "selected" : ""}>${subj}</option>`
+        ).join("");
+
+        const div = document.createElement("div");
+        div.className = "bg-rose-50/40 p-2.5 rounded-lg border border-rose-200 space-y-2";
+        div.innerHTML = `
+          <div class="flex items-center gap-1.5">
+            <select data-d-idx="${idx}" data-field="subject" class="text-xs font-bold bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-slate-700 shrink-0">
+              ${optionsHtml}
+            </select>
+            <input type="text" data-d-idx="${idx}" data-field="title" value="${escapeAttr(d.title)}" class="flex-1 min-w-0 text-xs font-bold bg-white border border-slate-300 rounded-lg px-2.5 py-1.5" placeholder="資料名（例：数学ワーク解答 P10〜25）">
+            <button onclick="removeDocRow(${idx})" class="text-slate-400 hover:text-rose-600 text-xs font-black px-1.5 py-1 shrink-0">✕</button>
+          </div>
+          <input type="url" data-d-idx="${idx}" data-field="url" value="${escapeAttr(d.url)}" class="w-full text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-700" placeholder="https://drive.google.com/...">
+        `;
+        dList.appendChild(div);
+      });
+
+      document.getElementById("editEventTitle").value = appData.countdown?.title || "";
+      document.getElementById("editEventDate").value = appData.countdown?.date || "";
+    }
+
+    function syncFormToMemory() {
+      appData.dateLabel = document.getElementById("editDateLabel").value.trim() || "明日";
+
+      document.querySelectorAll("#scheduleEditList [data-s-idx]").forEach((el) => {
+        const idx = Number(el.dataset.sIdx);
+        const field = el.dataset.field;
+        if (appData.schedule[idx]) {
+          appData.schedule[idx][field] = el.type === "checkbox" ? el.checked : el.value;
+        }
+      });
+
+      document.querySelectorAll("#todoEditList [data-t-idx]").forEach((el) => {
+        const idx = Number(el.dataset.tIdx);
+        const field = el.dataset.field;
+        if (appData.todos[idx]) {
+          appData.todos[idx][field] = el.type === "checkbox" ? el.checked : el.value;
+        }
+      });
+
+      document.querySelectorAll("#docEditList [data-d-idx]").forEach((el) => {
+        const idx = Number(el.dataset.dIdx);
+        const field = el.dataset.field;
+        if (appData.docs && appData.docs[idx]) {
+          appData.docs[idx][field] = el.value;
+        }
+      });
+
+      appData.countdown = {
+        title: document.getElementById("editEventTitle").value.trim() || "次のイベント",
+        date: document.getElementById("editEventDate").value
+      };
+    }
+
+    function addScheduleRow() {
+      syncFormToMemory();
+      const nextNum = appData.schedule.length + 1;
+      appData.schedule.push({
+        id: "p_" + Date.now(),
+        period: `${nextNum}限`,
+        subject: "未設定",
+        items: "",
+        note: "",
+        isChanged: false
+      });
+      renderEditForms();
+    }
+
+    function removeScheduleRow(idx) {
+      syncFormToMemory();
+      appData.schedule.splice(idx, 1);
+      renderEditForms();
+    }
+
+    function moveTodoRow(idx, direction) {
+      syncFormToMemory();
+      const targetIdx = idx + direction;
+      if (targetIdx < 0 || targetIdx >= appData.todos.length) return;
+      const temp = appData.todos[idx];
+      appData.todos[idx] = appData.todos[targetIdx];
+      appData.todos[targetIdx] = temp;
+      renderEditForms();
+    }
+
+    function addTodoRow() {
+      syncFormToMemory();
+      appData.todos.push({
+        id: "t_" + Date.now(),
+        subject: "なし",
+        text: "",
+        deadline: "",
+        urgent: false
+      });
+      renderEditForms();
+    }
+
+    function removeTodoRow(idx) {
+      syncFormToMemory();
+      appData.todos.splice(idx, 1);
+      renderEditForms();
+    }
+
+    function addDocRow() {
+      syncFormToMemory();
+      if (!appData.docs) appData.docs = [];
+      appData.docs.push({
+        id: "d_" + Date.now(),
+        subject: "なし",
+        title: "",
+        url: ""
+      });
+      renderEditForms();
+    }
+
+    function removeDocRow(idx) {
+      syncFormToMemory();
+      appData.docs.splice(idx, 1);
+      renderEditForms();
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/'/g, "&#39;");
+    }
+
+    // 初期読み込み
+    fetchCloudData(false);
+  </script>
+</body>
+</html>
